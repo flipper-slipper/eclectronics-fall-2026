@@ -1,0 +1,9 @@
+[
+  {
+    "id": "wallet",
+    "name": "Wallet",
+    "emoji": "👛",
+    "keys": "keys/output-WALLET/WALLET.keys",
+    "image": "findmy_ui/images/wallet.png"
+  }
+]

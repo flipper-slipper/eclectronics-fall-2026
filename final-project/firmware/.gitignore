@@ -1,0 +1,16 @@
+# Private: Find My keys, Apple sign-in, location history
+keys/
+mh_data/
+apple_session.json
+map.html
+# Built firmware has the public keys patched in
+*.hex
+_build/
+# Local tools and downloads
+heystack-nrf5x-master/nrf-sdk/
+.venv/
+__pycache__/
+ani_libs.bin
+mh_web/
+mh_web_root/
+mac_app/build/

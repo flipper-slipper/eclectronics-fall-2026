@@ -1,0 +1,3 @@
+FindMy==0.10.2
+bleak==3.0.2
+aiohttp
