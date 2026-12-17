@@ -1,0 +1,553 @@
+% Wallet Location Tracker, Eclectronics Fall 2026 final project report
+% Build: latexmk report.tex (PDF here, aux files in build/)
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{cmbright}
+\usepackage{microtype}
+\usepackage{parskip}
+
+\usepackage{siunitx}
+\sisetup{range-phrase = --, range-units = single}
+
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\setlist{nosep}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+\usepackage{pdflscape}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% Links
+\newcommand{\repourl}{https://github.com/flipper-slipper/eclectronics-fall-2026/tree/main/final-project}
+\newcommand{\bomurl}{https://github.com/flipper-slipper/eclectronics-fall-2026/blob/main/final-project/bom/BOM.xlsx}
+\newcommand{\videourl}{https://youtu.be/O93-bf2Sytw}
+
+% \photo{file in figures/}{width}{placeholder height}{what the photo shows}
+% Shows the photo if the file exists, otherwise a labelled box.
+\newcommand{\photo}[4]{%
+  \IfFileExists{figures/#1}%
+    {\includegraphics[width=#2]{#1}}%
+    {\fbox{\parbox[c][#3][c]{\dimexpr#2-2\fboxsep-2\fboxrule\relax}{\centering\small\itshape
+      Photo to add: \texttt{figures/#1}\\[2pt]#4}}}}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Wallet Location Tracker}\\[4pt]
+  {\large A Find My tracker on a dollar-bill flex PCB}\\[4pt]
+  Eclectronics Fall 2026 Final Project, Olin College\\[2pt]
+  David Barsoum
+\end{center}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+  Design files and code & \href{\repourl}{\texttt{github.com/flipper-slipper/eclectronics-fall-2026}}, folder \texttt{final-project} \\
+  Bill of materials     & \href{\bomurl}{\texttt{final-project/bom/BOM.xlsx}} \\
+  Demo video            & \ifx\videourl\empty\textit{(link to add)}\else\url{\videourl}\fi \\
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+  \centering
+  \photo{photo-wallet.jpg}{0.4\linewidth}{2.3in}{The finished tracker in my wallet}
+  \caption{The finished tracker: the amber bill, folded in my wallet
+  between real ones.}
+  \label{fig:hero}
+\end{figure}
+
+%======================================================================
+\section{Overview}
+
+Wallet trackers like the Ridge tracker card are AirTags for your wallet:
+a thin card that sits in a card slot and shows up in Apple's Find My, so
+you can see where the wallet is. I wanted to build one, and I wanted it
+to be a dollar bill instead of a card. A bill-shaped tracker slides into
+the bill pocket of a wallet like real money and folds with the wallet.
+
+The finished tracker is a flexible circuit board cut to the size of a US
+dollar bill (\qtyproduct{156.1 x 66.3}{\mm}). It carries a Nordic nRF52832
+Bluetooth chip, a thin \qty{3}{\volt} pouch battery and an antenna drawn
+in copper on the board. It runs open-source firmware that makes it
+broadcast like an AirTag, so nearby iPhones report its location. The
+board works: it advertises over Bluetooth, its location comes back
+through Find My (74 location reports in the week before December~15),
+and it fits in my wallet.
+
+%======================================================================
+\section{Goals and scope}
+
+The proposal set an MVP and two stretch goals:
+
+\begin{itemize}
+  \item \textbf{MVP:} a tracker on a normal rigid PCB, about
+        credit-card size, powered by a coin cell, without wireless
+        charging.
+  \item \textbf{Stretch 1:} a flex PCB in the shape of a bill.
+  \item \textbf{Stretch 2:} Qi wireless charging with a rechargeable
+        battery.
+\end{itemize}
+
+I went straight for the flex bill (stretch 1). A flex board turned out
+to be close enough to a normal board that it didn't add much risk, and
+the bill shape was the part I cared about.
+
+I dropped wireless charging for two reasons. First, the project already
+had three things I had never done: Bluetooth, an antenna and a flex PCB.
+Adding a charging coil and a charger chip would have meant even more
+unknowns. Second, wireless charging needs a rechargeable battery, which
+in a package this thin means a LiPo, and this lives in my pocket all
+day. I didn't want something that can swell or catch fire sitting
+against my body. Instead I used a \qty{3}{\volt} pouch cell with the
+same chemistry as a CR2032 coin cell (lithium manganese dioxide). It
+can't be recharged, but it is a much safer chemistry than a LiPo. In
+hindsight the charging part would probably have been manageable: the
+rest of the project went more smoothly than I expected.
+
+%======================================================================
+\section{How it works}
+
+\Cref{fig:system} shows the whole system. The board itself is small and
+simple: a battery, one chip, its supporting parts and an antenna. The
+interesting part is how the location gets back to me.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    box/.style={draw, rounded corners=3pt, align=center, font=\small,
+                minimum height=1.25cm, text width=3.1cm, fill=gray!6},
+    arr/.style={-{Stealth[length=2.5mm]}, thick},
+    lbl/.style={font=\footnotesize\itshape, align=center},
+    node distance=1.45cm]
+  \node[box] (tag) {\textbf{Tracker (the bill)}\\broadcasts a public key over Bluetooth};
+  \node[box, right=of tag] (phone) {\textbf{Any nearby iPhone}\\encrypts its own GPS location with that key};
+  \node[box, right=of phone] (apple) {\textbf{Apple's servers}\\store the\\encrypted reports};
+  \node[box, below=1.2cm of apple] (me) {\textbf{My computer}\\downloads the reports, decrypts them and shows the map};
+  \node[box, below=1.2cm of tag] (dk) {\textbf{nRF52 DK}\\programs the chip through the Tag-Connect pads};
+  \draw[arr] (tag) -- node[lbl, above] {BLE} (phone);
+  \draw[arr] (phone) -- node[lbl, above] {internet} (apple);
+  \draw[arr] (apple) -- (me);
+  \draw[arr, dashed] (dk) -- node[lbl, right] {firmware\\(once)} (tag);
+  \draw[arr, dashed] (me.west) -- node[lbl, below] {public key, built into the firmware} (dk.east);
+\end{tikzpicture}
+\caption{The system. Solid arrows: how a location report travels. Dashed:
+one-time setup. The keys are generated on my computer; the public key is
+built into the firmware and the private key stays with me.}
+\label{fig:system}
+\end{figure}
+
+\subsection{Apple's Find My network}
+
+An AirTag doesn't know where it is. It has no GPS and no internet
+connection. It just broadcasts a short Bluetooth message every few
+seconds, and that message contains a public encryption key. Every iPhone,
+iPad and Mac with Find My turned on listens for these messages. When
+one hears a tracker, it takes its own GPS location, encrypts it with the
+tracker's public key, and uploads that report to Apple. Only the owner,
+who holds the matching private key, can decrypt the reports, so not even
+Apple can read where the tracker is. This also means the tracker only
+works where there are Apple devices around: in the middle of nowhere,
+there is nobody to report it.
+
+Researchers at TU Darmstadt reverse-engineered this system in a project
+called OpenHaystack and showed that any Bluetooth chip can broadcast a
+key of your own and get reported by the network. The catch is getting
+the reports back out: only devices certified through Apple's
+``Made for iPhone'' program show up in the Find My app. I put the rest
+together from open-source projects:
+
+\begin{itemize}
+  \item \textbf{Firmware and keys:} heystack-nrf5x, an
+        OpenHaystack-compatible firmware for Nordic nRF5x chips. Its key
+        script generated my key pairs. I built the firmware for the exact
+        chip variant on my board and patched my public keys into it. It
+        holds 50 keys and switches to the next one every three hours.
+  \item \textbf{Downloading reports:} macless-haystack's server runs on
+        my computer, signs in to Apple with an Apple account and
+        downloads the encrypted reports for my keys.
+  \item \textbf{Decrypting and viewing:} a short Python script decrypts
+        the reports with my private keys, which never leave my computer.
+        A small Mac app I made, Haystack, shows them on a map. The app
+        also listens for the tracker over Bluetooth itself, so it can
+        tell when the wallet is nearby.
+\end{itemize}
+
+\subsection{The hardware}
+
+The nRF52832 is a Bluetooth Low Energy chip: the processor and
+the radio are in one package, and it is a very common choice for small
+Bluetooth devices. Nordic publishes a reference design for it (the
+schematic and layout of the chip with its crystals, decoupling capacitors
+and antenna matching parts), and my circuit is that reference design
+almost unchanged. My additions were the battery, the antenna and the
+programming pads. Because the battery is \qty{3}{\volt}, it powers the
+chip directly with no regulator.
+
+I left off an LED and a buzzer to keep the board simple and the battery
+life long. Both turned out to be things I wish I had included (see
+\cref{sec:reflection}).
+
+For programming, the board has a Tag-Connect footprint instead of a
+connector: six flat pads and three holes. The Tag-Connect cable has
+spring-loaded pogo pins that you press onto the pads, and its other end
+plugs into the debug header of the nRF52 DK, which programs the chip. Nothing
+sticks up from the board, which matters when the board has to be as
+thin as a bill.
+
+%======================================================================
+\section{Design}
+
+\subsection{A flex PCB is mostly a normal PCB}
+
+Designing the flex board in KiCad was the same as designing a rigid
+two-layer board, with one addition: \textbf{stiffeners}. A flex board
+bends everywhere, which would crack solder joints, so thin FR4 plates are
+glued to the back of the board under the parts. In the design files a
+stiffener is just another drawing layer: you draw the shape you want and
+name the file the way your manufacturer asks. The main work is reading
+how your manufacturer handles stiffeners. I put stiffeners under the
+chip area and under the battery pads.
+
+The bill also folds in half in a bifold wallet, which set the layout
+(\cref{fig:render}). The middle of the board is a bend zone with no parts
+and no vias, only the two power traces crossing it. The battery sits on
+one half and the chip and antenna on the other. The antenna runs along the
+bottom edge, away from the battery's metal foil.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\linewidth]{render-iso.png}
+  \caption{3D render of the board from KiCad. The battery is on the
+  left half, the chip and antenna (``AE1'') on the right half, and the
+  middle of the board is left empty so it can fold. The light blue areas
+  are the FR4 stiffeners. The board is shown in amber polyimide, the
+  material it was made in (\cref{sec:fab}).}
+  \label{fig:render}
+\end{figure}
+
+\subsection{The antenna}
+
+The antenna was the fun part. Bluetooth works at
+\qtyrange{2.400}{2.4835}{\GHz}, and an antenna has to be the right length
+to work at that frequency. From reading about PCB antennas for Bluetooth I
+picked an \emph{inverted-F antenna}: a copper trace about a quarter
+wavelength long, shorted to ground at one end and fed from the chip a few
+millimetres along. It's a common choice for this kind of board and needs
+no extra parts.
+
+The problem is that the right length depends on what is around the
+antenna, and this one lives inside a leather wallet pressed against
+other bills. To find the length, I modelled the antenna in
+\textbf{openEMS}, a free open-source electromagnetic simulator, both
+lying flat and inside a wallet, and swept the arm length.
+\Cref{fig:antenna} shows the result. The wallet shifts the antenna's
+frequency down a lot: the same antenna that is well tuned in the wallet
+is badly off-tune on a table. Based on the simulations I shortened the
+arm from \qty{19}{\mm} (its length in the first version of the layout) to
+\qty{17.5}{\mm}, which puts the tuning in the Bluetooth band for both a
+thin and a thick wallet.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{antenna-sweep.png}
+  \caption{openEMS simulation of the antenna for three arm lengths, inside
+  a wallet (left, middle) and lying flat (right). Lower is better; the
+  grey band is Bluetooth, and below the dotted line counts as a good
+  match. The \qty{19}{\mm} arm is tuned too low in a wallet, and every
+  length is badly off flat. The board uses \qty{17.5}{\mm}, between the
+  blue and orange curves. These runs modelled the clear PET board I
+  designed for; the board I got is polyimide (\cref{sec:fab}), which I
+  did not re-simulate.}
+  \label{fig:antenna}
+\end{figure}
+
+I also left room for a small matching network (one series part and two
+parallel parts between the chip and the antenna) in case the antenna
+needed adjusting after it was built. Right now it is just a
+\qty{0}{\ohm} jumper.
+
+%======================================================================
+\section{Fabrication and assembly}
+\label{sec:fab}
+
+The boards were made by JLCPCB along with a solder paste stencil. I
+designed for JLC's \emph{transparent} flex material, so the bill would be
+clear. That material is a polyester (PET) that can't take normal reflow
+temperatures, so I had also bought a low-temperature solder paste for it.
+The order was placed with the wrong material, and the boards came back
+as standard amber polyimide flex instead. Electrically nothing changes,
+and polyimide handles normal soldering temperatures, so the only real
+difference is that the bill is orange instead of clear.
+
+While the boards were being made, I brought up the firmware on the
+\textbf{nRF52 DK}, Nordic's development kit. The DK has an nRF52832 on
+it, so I could flash the firmware, confirm it was advertising my keys,
+and get its location back through Find My before I had my own board. When the boards arrived, I already knew the firmware
+worked, so any problem would be in the hardware.
+
+Assembly was a normal stencil and reflow job, with two differences:
+
+\begin{itemize}
+  \item \textbf{Tape the board down.} A flex board weighs almost nothing
+        and moves around while you apply paste or place parts. I taped
+        it flat to a metal plate for pasting and reflow.
+  \item \textbf{The battery.} The battery is taped to its half of the
+        board and its tabs are soldered to the pads. Its negative tab
+        didn't line up with its pad, so I bridged the gap with a copper
+        strip (\cref{fig:board}).
+\end{itemize}
+
+Before powering it, I checked the board with continuity and resistance
+tests: no shorts between power and ground, and the parts connected
+where the schematic says.
+
+\begin{figure}[H]
+  \centering
+  \photo{photo-board.jpg}{0.72\linewidth}{2.1in}{The assembled board}
+  \caption{The assembled tracker. The battery is on the left; the copper
+  strip at its bottom-left corner bridges the negative tab to its pad.
+  The chip, the hatched ground copper and the antenna (``AE1'') are on
+  the right. The empty middle is where it folds.}
+  \label{fig:board}
+\end{figure}
+
+%======================================================================
+\section{Bring-up and final state}
+
+I flashed the firmware from the DK through the Tag-Connect cable
+(\cref{fig:programming}), then checked with Nordic's nRF Connect tools
+that the board was advertising. It showed up right away. Once it was
+programmed, I put tape over the Tag-Connect pads so they can't short
+against anything in the wallet.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\linewidth}
+    \centering
+    \photo{photo-dk.jpg}{\linewidth}{2.1in}{nRF52 DK with the Tag-Connect cable}
+    \caption{The nRF52 DK with the Tag-Connect cable in its debug
+    header.}
+  \end{subfigure}\hfill
+  \begin{subfigure}{0.48\linewidth}
+    \centering
+    \photo{photo-tagconnect.jpg}{\linewidth}{2.1in}{Tag-Connect cable pressed onto the pads}
+    \caption{The cable's pogo pins pressed onto the pads on the bill.}
+  \end{subfigure}
+  \caption{Programming the tracker.}
+  \label{fig:programming}
+\end{figure}
+
+With the board advertising, I carried it around and checked the Mac
+app. Location reports from the Find My network started coming in
+(\cref{fig:findmy}): 74 reports in the week before December~15, the
+latest one accurate to about \qty{39}{\m}.
+
+\begin{figure}[H]
+  \centering
+  \photo{screenshot-findmy.png}{0.78\linewidth}{3in}{Haystack app showing the tracker's location}
+  \caption{The tracker in Haystack, my Mac app, on December~15. The blue
+  dots and lines are its location history around Olin's campus from Find
+  My reports. ``Nearby \textperiodcentered{} \qty{-42}{dBm}'' means the
+  laptop was also hearing the tracker directly over Bluetooth.}
+  \label{fig:findmy}
+\end{figure}
+
+\textbf{Final state:} the tracker works and lives in my wallet. It
+advertises over Bluetooth, nearby Apple devices report it, and I can see
+its location.
+
+\textbf{What isn't done:}
+\begin{itemize}
+  \item \textbf{The antenna was never measured.} The simulation was the
+        only tuning, and the board material changed after it. The only
+        number I have is the \qty{-42}{dBm} my laptop reads when the
+        wallet is next to it. The next step would be to measure signal
+        strength (RSSI) at a few distances, in and out of the wallet,
+        and compare it with the DK. A network analyzer would show
+        directly whether the matching network needs parts.
+  \item \textbf{There's no visible sign of life.} Without an LED, the
+        only way to know it's running is to scan for it over Bluetooth.
+  \item \textbf{Security is an open question.} AirTags regularly change
+        the key they broadcast, so a stranger can't follow one by its
+        signal. My firmware does a version of this: it cycles through 50
+        keys, switching every three hours. What I don't know is whether anything stops someone
+        who records my tracker's broadcast from replaying it somewhere
+        else and faking its location. I didn't look into that.
+\end{itemize}
+
+%======================================================================
+\section{Difficulties}
+
+Honestly, most of the project went more smoothly than I expected. The
+hard parts were mostly about unknowns, not things going wrong:
+
+\begin{itemize}
+  \item \textbf{Too many new things at once.} Bluetooth, antenna design
+        and flex PCBs were all new to me. Dropping wireless charging kept
+        the number of unknowns manageable.
+  \item \textbf{Tuning an antenna without test equipment.} I had no way
+        to measure the antenna before ordering, so simulation was the
+        only check, and it showed that the wallet itself changes the
+        tuning a lot.
+  \item \textbf{The wrong board material.} The boards came back in
+        polyimide instead of clear PET. That didn't break anything,
+        but it changed how the board looks and made the low-temperature
+        solder paste unnecessary.
+  \item \textbf{Handling a flex board.} It is so light that it slides
+        around unless it is taped down. In the reflow oven it could
+        blow around or flip over and smear the parts, so I taped it
+        flat to a metal plate before it went in (\cref{fig:reflow}).
+  \item \textbf{Firmware for my exact chip.} The firmware supports the
+        nRF52832, but not the smaller-memory variant on my board, so I
+        made a build for it. Newer nRF52832 chips also lock their debug
+        port at every boot unless the firmware unlocks it, so the build
+        keeps it open for reprogramming.
+  \item \textbf{Debugging blind.} With no LED, the board gives no sign
+        that it is on. Bluetooth scanning was the only way to tell.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \photo{photo-reflow.jpg}{0.42\linewidth}{1.9in}{The board in the reflow oven}
+  \caption{The board in the reflow oven, taped flat to a metal plate so
+  it stays put.}
+  \label{fig:reflow}
+\end{figure}
+
+%======================================================================
+\section{Reflection}
+\label{sec:reflection}
+
+This was my first wireless project and my first flex board, and both
+turned out to be more approachable than they looked. The flex board is
+the same design work as a rigid board plus a stiffener layer. The
+Bluetooth side was mostly about finding the right open-source projects,
+understanding how Find My works and connecting the pieces. The part I enjoyed most was the
+antenna: seeing in simulation how much the wallet changes it, and
+designing for where the board actually lives instead of where it sits on
+the bench.
+
+Things I would change:
+\begin{itemize}
+  \item \textbf{Add an LED}, even one that only blinks at power-up, just
+        to see that the board is alive.
+  \item \textbf{Add a buzzer}, so the wallet can make a sound when it is
+        close but out of sight, the way an AirTag does.
+  \item \textbf{Measure the antenna} instead of trusting the simulation.
+  \item \textbf{Try wireless charging.} In hindsight it would probably
+        have fit.
+\end{itemize}
+
+\subsection*{Advice for future students}
+\begin{itemize}
+  \item \textbf{Count your unknowns.} Every new technology is another
+        thing that can go wrong in a way you can't diagnose. Pick a scope
+        where only a couple of things are new.
+  \item \textbf{Put a debug LED on the first board}, even if the final
+        product doesn't need one. Same for test points.
+  \item \textbf{Use the fab wait.} Get the firmware running on a dev kit
+        with the same chip while the boards are being made. When the
+        boards arrive, the software is a known good.
+  \item \textbf{Don't be scared of flex PCBs.} It's a normal layout plus
+        a stiffener layer. Read how your manufacturer wants stiffeners
+        drawn and named.
+  \item \textbf{Use pads instead of a programming connector.} The
+        Tag-Connect pads are flush and take no space, and the cable is
+        easy to use.
+  \item \textbf{Tape flex boards to a rigid plate} for pasting and
+        reflow.
+  \item \textbf{Simulate the antenna where it will live.} openEMS is free.
+        My antenna in a wallet behaves very differently from the same
+        antenna on a table.
+  \item \textbf{Check the final order against your design}, material
+        included, before it ships.
+\end{itemize}
+
+%======================================================================
+\section{Expenditures}
+
+\Cref{tab:cost} groups the costs by category. The itemised list,
+including spare parts, is in
+\href{\bomurl}{\texttt{bom/BOM.xlsx}} in the repository.
+
+\begin{table}[H]
+  \centering
+  \caption{Project costs by category, from \texttt{bom/BOM.xlsx}.}
+  \label{tab:cost}
+  \begin{tabular}{@{}lp{9.2cm}r@{}}
+    \toprule
+    Category & What & Cost (\$) \\
+    \midrule
+    Components     & nRF52832 chips (with spares), crystals, capacitors, inductors & 26.99 \\
+    Batteries      & Two \qty{3}{\volt} pouch cells                                  & 10.00 \\
+    Boards         & Five flex PCBs with FR4 stiffeners, JLCPCB (quote for the transparent version) & 50.68 \\
+    Stencil        & Steel solder paste stencil, JLCPCB                              & 7.22 \\
+    Programming    & Tag-Connect cable                                               & 42.95 \\
+    Solder paste   & Low-temperature solder paste                                    & 16.95 \\
+    Shipping       & My share of DigiKey, PowerStream and JLCPCB shipping (\$46.48 split 7 ways) & 6.64 \\
+    \midrule
+    \textbf{Total} &                                                                 & \textbf{161.43} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%======================================================================
+\clearpage
+\section{Supporting documentation}
+
+Everything is in the \texttt{final-project} folder of the repository
+(\url{\repourl}):
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+  \toprule
+  Folder & Contents \\
+  \midrule
+  \texttt{kicad/}        & KiCad schematic and board (\texttt{nrf52832\_qfab\_dcdc}), custom footprints for the antenna and battery \\
+  \texttt{fab/}          & Gerbers, drill files and the zip sent to JLCPCB \\
+  \texttt{firmware/}     & Firmware build (heystack-nrf5x with my nRF52832-QFAB target), the location download and decrypt scripts, and the Haystack Mac app. Keys and sign-in data are left out. \\
+  \texttt{bom/}          & Bill of materials \\
+  \texttt{sim/antenna/}  & openEMS antenna model, results and plots \\
+  \texttt{datasheets/}   & Battery and Tag-Connect datasheets \\
+  \texttt{docs/}         & This report and its figures \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+Open-source projects used: heystack-nrf5x firmware
+(\url{https://github.com/pix/heystack-nrf5x}) and macless-haystack
+(\url{https://github.com/dchristl/macless-haystack}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{layout.pdf}
+  \caption{Board layout. Red: top copper. Blue: bottom copper (ground).
+  Yellow: battery outline. The battery pads are at the bottom left, the
+  chip block is at the right, and the antenna is the trace along the
+  bottom right edge. The two long traces through the middle are the only
+  connections across the fold.}
+  \label{fig:layout}
+\end{figure}
+
+\begin{landscape}
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\linewidth, height=0.9\textheight, keepaspectratio]{schematic.pdf}
+  \caption{Schematic. The dashed box is the Nordic nRF52832 reference
+  design; the battery, programming pads and antenna are around it.}
+  \label{fig:schematic}
+\end{figure}
+\end{landscape}
+
+\end{document}
