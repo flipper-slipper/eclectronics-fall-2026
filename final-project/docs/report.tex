@@ -26,7 +26,7 @@
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta}
 \usepackage{pdflscape}
-\usepackage[hidelinks]{hyperref}
+\usepackage[colorlinks=true,urlcolor=blue!70!black,linkcolor=black,citecolor=black]{hyperref}
 \usepackage[capitalise,noabbrev]{cleveref}
 
 % Links
@@ -52,8 +52,9 @@
 \end{center}
 
 \begin{center}
+\small
 \begin{tabular}{@{}ll@{}}
-  Design files and code & \href{\repourl}{\texttt{github.com/flipper-slipper/eclectronics-fall-2026}}, folder \texttt{final-project} \\
+  Design files and code & \href{\repourl}{\texttt{github.com/flipper-slipper/eclectronics-fall-2026/tree/main/final-project}} \\
   Bill of materials     & \href{\bomurl}{\texttt{final-project/bom/BOM.xlsx}} \\
   Demo video            & \ifx\videourl\empty\textit{(link to add)}\else\url{\videourl}\fi \\
 \end{tabular}
@@ -82,8 +83,7 @@ Bluetooth chip, a thin \qty{3}{\volt} pouch battery and an antenna drawn
 in copper on the board. It runs open-source firmware that makes it
 broadcast like an AirTag, so nearby iPhones report its location. The
 board works: it advertises over Bluetooth, its location comes back
-through Find My (74 location reports in the week before December~15),
-and it fits in my wallet.
+through Find My, and it fits in my wallet.
 
 %======================================================================
 \section{Goals and scope}
@@ -172,7 +172,7 @@ together from open-source projects:
         OpenHaystack-compatible firmware for Nordic nRF5x chips. Its key
         script generated my key pairs. I built the firmware for the exact
         chip variant on my board and patched my public keys into it. It
-        holds 50 keys and switches to the next one every three hours.
+        holds 50 keys and switches to a randomly picked one every three hours.
   \item \textbf{Downloading reports:} macless-haystack's server runs on
         my computer, signs in to Apple with an Apple account and
         downloads the encrypted reports for my keys.
@@ -286,9 +286,11 @@ designed for JLC's \emph{transparent} flex material, so the bill would be
 clear. That material is a polyester (PET) that can't take normal reflow
 temperatures, so I had also bought a low-temperature solder paste for it.
 The order was placed with the wrong material, and the boards came back
-as standard amber polyimide flex instead. Electrically nothing changes,
-and polyimide handles normal soldering temperatures, so the only real
-difference is that the bill is orange instead of clear.
+as standard amber polyimide flex instead. The circuit is the same and
+polyimide handles normal soldering temperatures, so the main difference
+is that the bill is orange instead of clear. The one thing it could
+affect is the antenna tuning, since I simulated it on PET
+(\cref{fig:antenna}).
 
 While the boards were being made, I brought up the firmware on the
 \textbf{nRF52 DK}, Nordic's development kit. The DK has an nRF52832 on
@@ -333,13 +335,13 @@ against anything in the wallet.
 
 \begin{figure}[H]
   \centering
-  \begin{subfigure}{0.48\linewidth}
+  \begin{subfigure}[t]{0.48\linewidth}
     \centering
     \photo{photo-dk.jpg}{\linewidth}{2.1in}{nRF52 DK with the Tag-Connect cable}
     \caption{The nRF52 DK with the Tag-Connect cable in its debug
     header.}
   \end{subfigure}\hfill
-  \begin{subfigure}{0.48\linewidth}
+  \begin{subfigure}[t]{0.48\linewidth}
     \centering
     \photo{photo-tagconnect.jpg}{\linewidth}{2.1in}{Tag-Connect cable pressed onto the pads}
     \caption{The cable's pogo pins pressed onto the pads on the bill.}
@@ -350,8 +352,7 @@ against anything in the wallet.
 
 With the board advertising, I carried it around and checked the Mac
 app. Location reports from the Find My network started coming in
-(\cref{fig:findmy}): 74 reports in the week before December~15, the
-latest one accurate to about \qty{39}{\m}.
+(\cref{fig:findmy}).
 
 \begin{figure}[H]
   \centering
@@ -376,12 +377,10 @@ its location.
         strength (RSSI) at a few distances, in and out of the wallet,
         and compare it with the DK. A network analyzer would show
         directly whether the matching network needs parts.
-  \item \textbf{There's no visible sign of life.} Without an LED, the
-        only way to know it's running is to scan for it over Bluetooth.
   \item \textbf{Security is an open question.} AirTags regularly change
         the key they broadcast, so a stranger can't follow one by its
-        signal. My firmware does a version of this: it cycles through 50
-        keys, switching every three hours. What I don't know is whether anything stops someone
+        signal. My firmware does a version of this: every three hours it
+        switches to one of 50 keys, picked at random. What I don't know is whether anything stops someone
         who records my tracker's broadcast from replaying it somewhere
         else and faking its location. I didn't look into that.
 \end{itemize}
@@ -400,28 +399,23 @@ hard parts were mostly about unknowns, not things going wrong:
         to measure the antenna before ordering, so simulation was the
         only check, and it showed that the wallet itself changes the
         tuning a lot.
-  \item \textbf{The wrong board material.} The boards came back in
-        polyimide instead of clear PET. That didn't break anything,
-        but it changed how the board looks and made the low-temperature
-        solder paste unnecessary.
   \item \textbf{Handling a flex board.} It is so light that it slides
-        around unless it is taped down. In the reflow oven it could
-        blow around or flip over and smear the parts, so I taped it
-        flat to a metal plate before it went in (\cref{fig:reflow}).
+        around unless it is taped down. The first time I put one in the
+        reflow oven without tape, it flew out of place
+        (\cref{fig:reflow}). After that I always
+        taped it flat to a metal plate before reflow.
   \item \textbf{Firmware for my exact chip.} The firmware supports the
         nRF52832, but not the smaller-memory variant on my board, so I
         made a build for it. Newer nRF52832 chips also lock their debug
         port at every boot unless the firmware unlocks it, so the build
         keeps it open for reprogramming.
-  \item \textbf{Debugging blind.} With no LED, the board gives no sign
-        that it is on. Bluetooth scanning was the only way to tell.
 \end{itemize}
 
 \begin{figure}[H]
   \centering
   \photo{photo-reflow.jpg}{0.42\linewidth}{1.9in}{The board in the reflow oven}
-  \caption{The board in the reflow oven, taped flat to a metal plate so
-  it stays put.}
+  \caption{What happens when you don't tape it down: the untaped board
+  flew out of place in the reflow oven.}
   \label{fig:reflow}
 \end{figure}
 
@@ -433,15 +427,12 @@ This was my first wireless project and my first flex board, and both
 turned out to be more approachable than they looked. The flex board is
 the same design work as a rigid board plus a stiffener layer. The
 Bluetooth side was mostly about finding the right open-source projects,
-understanding how Find My works and connecting the pieces. The part I enjoyed most was the
-antenna: seeing in simulation how much the wallet changes it, and
-designing for where the board actually lives instead of where it sits on
-the bench.
+understanding how Find My works and connecting the pieces.
 
 Things I would change:
 \begin{itemize}
-  \item \textbf{Add an LED}, even one that only blinks at power-up, just
-        to see that the board is alive.
+  \item \textbf{Add an LED}, even one that only blinks at power-up, so I
+        can see it's on without opening an app.
   \item \textbf{Add a buzzer}, so the wallet can make a sound when it is
         close but out of sight, the way an AirTag does.
   \item \textbf{Measure the antenna} instead of trusting the simulation.
@@ -468,10 +459,8 @@ Things I would change:
   \item \textbf{Tape flex boards to a rigid plate} for pasting and
         reflow.
   \item \textbf{Simulate the antenna where it will live.} openEMS is free.
-        My antenna in a wallet behaves very differently from the same
-        antenna on a table.
-  \item \textbf{Check the final order against your design}, material
-        included, before it ships.
+        In theory, my antenna in a wallet behaves very differently
+        from the same antenna on a table.
 \end{itemize}
 
 %======================================================================
